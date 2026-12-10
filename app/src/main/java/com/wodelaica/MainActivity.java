@@ -2,12 +2,14 @@ package com.wodelaica;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.ImageFormat;
 import android.graphics.Paint;
 import android.graphics.SurfaceTexture;
@@ -27,8 +29,11 @@ import android.util.Size;
 import android.view.Surface;
 import android.view.TextureView;
 import android.view.View;
+import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
 import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -61,7 +66,8 @@ public class MainActivity extends Activity {
     private int evValue = 0;
     private String currentStyle = "m9";
     private String currentMode = "leica";
-    private boolean watermarkOn = false;
+    private String watermarkType = "none";
+    private String deviceModel = "蜗的徕卡";
     private Uri pickedUri = null;
 
     private TextView btnEv, btnRatio, btnWatermark;
@@ -111,11 +117,7 @@ public class MainActivity extends Activity {
             evSeekbar.setVisibility(vis ? View.GONE : View.VISIBLE);
         });
         btnRatio.setOnClickListener(v -> cycleRatio());
-        btnWatermark.setOnClickListener(v -> {
-            watermarkOn = !watermarkOn;
-            btnWatermark.setText(watermarkOn ? "水印·开" : "水印");
-            Toast.makeText(this, watermarkOn ? "水印已开启" : "水印已关闭", Toast.LENGTH_SHORT).show();
-        });
+        btnWatermark.setOnClickListener(v -> showWatermarkDialog());
 
         evSeekbar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar s, int p, boolean u) {
@@ -135,7 +137,50 @@ public class MainActivity extends Activity {
         switchMode("leica");
     }
 
-    private void cycleRatio() {
+    private void showWatermarkDialog() {
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setPadding(50, 30, 50, 10);
+
+        RadioGroup rg = new RadioGroup(this);
+        rg.setOrientation(LinearLayout.VERTICAL);
+        RadioButton rbNone = new RadioButton(this);
+        rbNone.setText("无水印");
+        RadioButton rbLeica = new RadioButton(this);
+        rbLeica.setText("徕卡水印");
+        RadioButton rbHassel = new RadioButton(this);
+        rbHassel.setText("哈苏水印");
+        rg.addView(rbNone);
+        rg.addView(rbLeica);
+        rg.addView(rbHassel);
+        if ("leica".equals(watermarkType)) rbLeica.setChecked(true);
+        else if ("hasselblad".equals(watermarkType)) rbHassel.setChecked(true);
+        else rbNone.setChecked(true);
+        layout.addView(rg);
+
+        final EditText editModel = new EditText(this);
+        editModel.setHint("自定义机型名");
+        editModel.setText(deviceModel);
+        layout.addView(editModel);
+
+        new AlertDialog.Builder(this)
+            .setTitle("水印设置")
+            .setView(layout)
+            .setPositiveButton("确定", (d, w) -> {
+                if (rbLeica.isChecked()) watermarkType = "leica";
+                else if (rbHassel.isChecked()) watermarkType = "hasselblad";
+                else watermarkType = "none";
+                String m = editModel.getText().toString().trim();
+                if (!m.isEmpty()) deviceModel = m;
+                String show = "none".equals(watermarkType) ? "水印·关" :
+                        ("leica".equals(watermarkType) ? "水印·徕卡" : "水印·哈苏");
+                btnWatermark.setText(show);
+            })
+            .setNegativeButton("取消", null)
+            .show();
+    }
+
+  private void cycleRatio() {
         String[] ratios = {"4:3", "16:9", "1:1", "全屏"};
         int i = 0;
         for (int j = 0; j < ratios.length; j++) if (ratios[j].equals(currentRatio)) i = (j+1)%ratios.length;
@@ -164,7 +209,7 @@ public class MainActivity extends Activity {
                 sv.setOnClickListener(v -> { currentStyle = style; pickPhoto(); });
                 styleBar.addView(sv);
             }
-      } else {
+        } else {
             final int idx = mode.equals("leica") ? 0 : 1;
             for (int i = 0; i < 3; i++) {
                 TextView sv = new TextView(this);
@@ -183,7 +228,7 @@ public class MainActivity extends Activity {
             currentStyle = STYLE_GROUPS[idx][0];
         }
     }
-    
+
     private void refreshStyleBar(int groupIdx, int selected) {
         styleBar.removeAllViews();
         for (int i = 0; i < 3; i++) {
@@ -285,21 +330,27 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void onJpeg(final byte[] jpegData) {
+  private void onJpeg(final byte[] jpegData) {
         new Thread(() -> {
             try {
                 Bitmap bmp = BitmapFactory.decodeByteArray(jpegData, 0, jpegData.length);
                 int w = bmp.getWidth(), h = bmp.getHeight();
+                int max = 1500;
+                if (Math.max(w, h) > max) {
+                    float s = max / (float) Math.max(w, h);
+                    bmp = Bitmap.createScaledBitmap(bmp, (int)(w*s), (int)(h*s), true);
+                    w = bmp.getWidth(); h = bmp.getHeight();
+                }
                 final Bitmap thumb = Bitmap.createScaledBitmap(bmp, 112, 112, false);
                 runOnUiThread(() -> thumbnail.setImageBitmap(thumb));
 
                 int[] px = new int[w*h];
                 bmp.getPixels(px, 0, w, 0, 0, w, h);
-                List<Double> rgb = new java.util.ArrayList<>(w*h*3);
+                float[] rgb = new float[w*h*3];
                 for (int i = 0; i < w*h; i++) {
-                    rgb.add(((px[i]>>16)&0xFF)/255.0);
-                    rgb.add(((px[i]>>8)&0xFF)/255.0);
-                    rgb.add((px[i]&0xFF)/255.0);
+                    rgb[i*3]   = ((px[i]>>16)&0xFF)/255.0f;
+                    rgb[i*3+1] = ((px[i]>>8)&0xFF)/255.0f;
+                    rgb[i*3+2] = (px[i]&0xFF)/255.0f;
                 }
                 Python py = Python.getInstance();
                 PyObject engine = py.getModule("style_engine");
@@ -355,11 +406,11 @@ public class MainActivity extends Activity {
 
                 int[] px = new int[w*h];
                 bmp.getPixels(px, 0, w, 0, 0, w, h);
-                List<Double> rgb = new java.util.ArrayList<>(w*h*3);
+                float[] rgb = new float[w*h*3];
                 for (int i = 0; i < w*h; i++) {
-                    rgb.add(((px[i]>>16)&0xFF)/255.0);
-                    rgb.add(((px[i]>>8)&0xFF)/255.0);
-                    rgb.add((px[i]&0xFF)/255.0);
+                    rgb[i*3]   = ((px[i]>>16)&0xFF)/255.0f;
+                    rgb[i*3+1] = ((px[i]>>8)&0xFF)/255.0f;
+                    rgb[i*3+2] = (px[i]&0xFF)/255.0f;
                 }
                 Python py = Python.getInstance();
                 PyObject engine = py.getModule("style_engine");
@@ -382,17 +433,38 @@ public class MainActivity extends Activity {
     }
 
     private Bitmap applyWatermark(Bitmap src) {
-        if (!watermarkOn) return src;
+        if ("none".equals(watermarkType)) return src;
         Bitmap out = src.copy(Bitmap.Config.ARGB_8888, true);
         Canvas canvas = new Canvas(out);
+        int W = out.getWidth(), H = out.getHeight();
+        int base = Math.max(W, H);
+
         Paint p = new Paint();
-        p.setColor(0xFFFFFFFF);
-        p.setTextSize(40);
         p.setAntiAlias(true);
         p.setShadowLayer(4, 0, 2, 0x88000000);
         SimpleDateFormat fmt = new SimpleDateFormat("yyyy.MM.dd HH:mm");
-        String text = "蜗的徕卡 · " + fmt.format(new Date()) + " | " + currentStyle;
-        canvas.drawText(text, 30, out.getHeight() - 40, p);
+        String time = fmt.format(new Date());
+
+        if ("leica".equals(watermarkType)) {
+            float s = base / 1500f;
+            p.setColor(Color.parseColor("#E60000"));
+            canvas.drawCircle(40*s, H - 40*s, 12*s, p);
+            p.setColor(0xFFFFFFFF);
+            p.setTextSize(34*s);
+            canvas.drawText("LEICA  " + deviceModel, 62*s, H - 34*s, p);
+            p.setTextSize(28*s);
+            canvas.drawText(currentStyle + "  " + time, 40*s, H - 90*s, p);
+        } else if ("hasselblad".equals(watermarkType)) {
+            float s = base / 1500f;
+            p.setColor(0xFFFFFFFF);
+            p.setTextSize(44*s);
+            p.setTextSkewX(-0.25f);
+            canvas.drawText("H", W - 130*s, H - 40*s, p);
+            p.setTextSkewX(0f);
+            p.setTextSize(28*s);
+            canvas.drawText("HASSELBLAD  " + deviceModel, W - 300*s, H - 84*s, p);
+            canvas.drawText(time, W - 300*s, H - 120*s, p);
+        }
         return out;
     }
 
