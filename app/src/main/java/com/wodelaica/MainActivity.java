@@ -164,35 +164,36 @@ public class MainActivity extends Activity {
                 sv.setOnClickListener(v -> { currentStyle = style; pickPhoto(); });
                 styleBar.addView(sv);
             }
-        } else {
-            int idx = mode.equals("leica") ? 0 : 1;
+      } else {
+            final int idx = mode.equals("leica") ? 0 : 1;
             for (int i = 0; i < 3; i++) {
                 TextView sv = new TextView(this);
                 final String style = STYLE_GROUPS[idx][i];
+                final int itemIndex = i;
                 sv.setText(STYLE_LABELS[idx][i]);
                 sv.setTextColor(i == 0 ? 0xFFFFFFFF : 0x66FFFFFF);
                 sv.setTextSize(14);
                 sv.setPadding(20, 8, 20, 8);
                 sv.setOnClickListener(v -> {
                     currentStyle = style;
-                    refreshStyleBar(idx, i);
+                    refreshStyleBar(idx, itemIndex);
                 });
                 styleBar.addView(sv);
             }
             currentStyle = STYLE_GROUPS[idx][0];
         }
-    }
 
     private void refreshStyleBar(int groupIdx, int selected) {
         styleBar.removeAllViews();
         for (int i = 0; i < 3; i++) {
             TextView sv = new TextView(this);
             final String style = STYLE_GROUPS[groupIdx][i];
+            final int itemIndex = i;
             sv.setText(STYLE_LABELS[groupIdx][i]);
             sv.setTextColor(i == selected ? 0xFFFFFFFF : 0x66FFFFFF);
             sv.setTextSize(14);
             sv.setPadding(20, 8, 20, 8);
-            sv.setOnClickListener(v -> { currentStyle = style; refreshStyleBar(groupIdx, i); });
+            sv.setOnClickListener(v -> { currentStyle = style; refreshStyleBar(groupIdx, itemIndex); });
             styleBar.addView(sv);
         }
     }
