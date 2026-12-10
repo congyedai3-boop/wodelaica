@@ -182,7 +182,8 @@ public class MainActivity extends Activity {
             }
             currentStyle = STYLE_GROUPS[idx][0];
         }
-
+    }
+    
     private void refreshStyleBar(int groupIdx, int selected) {
         styleBar.removeAllViews();
         for (int i = 0; i < 3; i++) {
