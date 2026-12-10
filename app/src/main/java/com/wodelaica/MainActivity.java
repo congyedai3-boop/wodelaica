@@ -340,7 +340,7 @@ public class MainActivity extends Activity {
             try {
                 InputStream in = getContentResolver().openInputStream(uri);
                 Bitmap bmp = BitmapFactory.decodeStream(in);
-                in.close()
+                in.close();
                 int w = bmp.getWidth(), h = bmp.getHeight();
                 int max = 2000;
                 if (Math.max(w, h) > max) {
