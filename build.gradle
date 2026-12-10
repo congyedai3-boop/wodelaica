@@ -1,5 +1,46 @@
-// 顶层构建文件
 plugins {
-    id 'com.android.application' version '8.2.2' apply false
-    id 'com.chaquo.python' version '17.2.0' apply false
+    id 'com.android.application'
+    id 'com.chaquo.python'
+}
+
+android {
+    namespace 'com.wodelaica'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.wodelaica"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    lint {
+        abortOnError false
+    }
+}
+
+chaquopy {
+    defaultConfig {
+        version = "3.11"
+        pip {
+            install("numpy")
+        }
+        // 把 LUT 数据文件打进 APK，可从 Python 读取
+    }
 }
